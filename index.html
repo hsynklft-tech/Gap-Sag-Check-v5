@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAP-SAG Tolerance Checker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f4f6f9; color: #222; min-height: 100vh; padding: 20px; }
+  h1 { font-size: 20px; font-weight: 700; color: #1F3864; margin-bottom: 4px; }
+  .subtitle { font-size: 12px; color: #666; margin-bottom: 20px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 16px 18px; }
+  .card-title { font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+  .input-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .input-row:last-child { margin-bottom: 0; }
+  .input-label { font-size: 13px; color: #555; min-width: 90px; }
+  .input-row input { width: 95px; font-size: 14px; font-weight: 600; text-align: center; border-radius: 6px; padding: 5px 8px; outline: none; }
+  .input-row input:focus { box-shadow: 0 0 0 2px rgba(21,101,192,0.25); }
+  .unit { font-size: 12px; color: #999; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .metric { background: #f0f4f8; border-radius: 8px; padding: 10px 12px; text-align: center; }
+  .metric-label { font-size: 11px; color: #777; margin-bottom: 4px; }
+  .metric-value { font-size: 19px; font-weight: 600; color: #1F3864; }
+  .verdict { border-radius: 8px; padding: 11px 16px; margin-bottom: 16px; font-size: 14px; font-weight: 600; text-align: center; transition: background 0.2s; }
+  .verdict.ok { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+  .verdict.fail { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
+  .chart-card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+  canvas { display: block; width: 100%; height: auto; }
+  .legend { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .legend-item { font-size: 12px; color: #666; display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .legend-sq  { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+  .legend-dm  { width: 11px; height: 11px; border-radius: 2px; transform: rotate(45deg); display: inline-block; }
+  @media (max-width: 520px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>GAP-SAG Tolerance Checker</h1>
+<p class="subtitle">General tolerance ±0.05 mm &nbsp;|&nbsp; |ΔGAP| + |ΔSAG| ≤ 0.05 mm</p>
+
+<div class="grid2">
+  <div class="card">
+    <div class="card-title">Target (Nominal) Values</div>
+    <div class="input-row">
+      <span class="input-label" style="color: #DAA520; font-weight: bold;">Target GAP</span>
+      <input type="number" id="tGap" value="0" step="0.001" style="border: 2px solid #DAA520;" />
+      <span class="unit">mm</span>
+    </div>
+    <div class="input-row">
+      <span class="input-label" style="color: #000080; font-weight: bold;">Target SAG</span>
+      <input type="number" id="tSag" value="0" step="0.001" style="border: 2px solid #000080;" />
+      <span class="unit">mm</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Measured Values</div>
+    <div class="input-row">
+      <span class="input-label" style="color: #DAA520; font-weight: bold;">Measured GAP</span>
+      <input type="number" id="mGap" value="0" step="0.001" style="border: 2px solid #DAA520;" />
+      <span class="unit">mm</span>
+    </div>
+    <div class="input-row">
+      <span class="input-label" style="color: #000080; font-weight: bold;">Measured SAG</span>
+      <input type="number" id="mSag" value="0" step="0.001" style="border: 2px solid #000080;" />
+      <span class="unit">mm</span>
+    </div>
+  </div>
+</div>
+
+<div class="metrics">
+  <div class="metric">
+    <div class="metric-label" style="color: #DAA520; font-weight: bold;">ΔGAP (deviation)</div>
+    <div class="metric-value" id="dGap">0.000</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label" style="color: #000080; font-weight: bold;">ΔSAG (deviation)</div>
+    <div class="metric-value" id="dSag">0.000</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">|ΔGAP| + |ΔSAG|</div>
+    <div class="metric-value" id="dSum">0.000</div>
+  </div>
+</div>
+
+<div class="verdict ok" id="verdict">✓ Within Tolerance — ACCEPTED</div>
+
+<div class="chart-card">
+  <canvas id="chart" width="620" height="580"></canvas>
+</div>
+
+<div class="legend">
+  <span class="legend-item"><span class="legend-dm" style="background:#DAA520;"></span> GAP axis position</span>
+  <span class="legend-item"><span class="legend-sq"  style="background:#000080;"></span> SAG axis position</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#e53935;"></span> Measurement point</span>
+</div>
+
+<script>
+const canvas = document.getElementById('chart');
+const ctx = canvas.getContext('2d');
+
+function getVal(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+function draw() {
+  const tGap = getVal('tGap'), tSag = getVal('tSag');
+  const mGap = getVal('mGap'), mSag = getVal('mSag');
+  const dGap = mGap - tGap, dSag = mSag - tSag;
+  const sumAbs = Math.abs(dGap) + Math.abs(dSag);
+
+  document.getElementById('dGap').textContent = (dGap >= 0 ? '+' : '') + dGap.toFixed(3);
+  document.getElementById('dSag').textContent = (dSag >= 0 ? '+' : '') + dSag.toFixed(3);
+  document.getElementById('dSum').textContent = sumAbs.toFixed(3);
+
+  const inside = Math.abs(dGap) <= 0.05 && Math.abs(dSag) <= 0.05 && sumAbs <= 0.05;
+  const verdict = document.getElementById('verdict');
+  if (inside) {
+    verdict.textContent = '✓ Within Tolerance — ACCEPTED';
+    verdict.className = 'verdict ok';
+  } else {
+    verdict.textContent = '✗ Out of Tolerance — CORRECTION REQUIRED';
+    verdict.className = 'verdict fail';
+  }
+
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 62, r: 24, t: 34, b: 52 };
